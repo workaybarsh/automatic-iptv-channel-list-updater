@@ -1,0 +1,5 @@
+# Automatic IPTV Channel List Updater settings
+# true  = remove dead links with no working alternative at the end of the update
+# false = keep dead links in the playlist
+# Command-line options (--remove-dead / --no-remove-dead) override this value for one run.
+remove_dead = true

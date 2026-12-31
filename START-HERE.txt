@@ -10,6 +10,8 @@ AUTOMATIC IPTV CHANNEL LIST UPDATER
 
 3) When it finishes:
    - the playlist is updated in place,
+   - dead links with no working alternative are removed
+     (set remove_dead = false in settings.txt to keep them),
    - the old version is saved under backups/,
    - a CSV report is written under reports/.
 

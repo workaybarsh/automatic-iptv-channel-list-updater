@@ -24,7 +24,8 @@ Command line:
   python playlist_updater.py --scan-only     # scan only
   python playlist_updater.py --playlist X.m3u
   python playlist_updater.py --deep          # also verify the first segment
-  python playlist_updater.py --remove-dead   # remove channels with no alternative
+  python playlist_updater.py --remove-dead   # remove channels with no alternative (default: on)
+  python playlist_updater.py --no-remove-dead  # keep dead links (overrides settings.txt)
 
 Requirement: Python 3.9+ (the requests package is installed automatically on
 the first run).
@@ -82,6 +83,8 @@ except Exception:
 
 BASE_DIR = Path(__file__).resolve().parent
 PLAYLIST_CONFIG = BASE_DIR / "playlist.txt"
+SETTINGS_FILE = BASE_DIR / "settings.txt"
+DEFAULT_SETTINGS: Dict[str, bool] = {"remove_dead": True}
 # Only playlist files containing this keyword are touched.
 # Example: update-channels.m3u, my-update-list.m3u
 PLAYLIST_KEYWORD = "update"
@@ -1007,7 +1010,40 @@ def find_target_playlist(explicit: Optional[Path], base: Path) -> Path:
     return chosen
 
 
+def load_settings(path: Optional[Path] = None) -> Dict[str, bool]:
+    """Read simple 'key = value' lines from settings.txt."""
+    settings = dict(DEFAULT_SETTINGS)
+    settings_path = SETTINGS_FILE if path is None else path
+    if not settings_path.exists():
+        return settings
+    try:
+        text = settings_path.read_text(encoding="utf-8-sig")
+    except Exception as exc:
+        print(f"! Could not read {settings_path.name} ({exc}); using default settings.")
+        return settings
+
+    true_values = {"1", "true", "yes", "on"}
+    false_values = {"0", "false", "no", "off"}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = (part.strip() for part in line.split("=", 1))
+        key = key.lower()
+        if key not in settings:
+            continue
+        val = value.lower()
+        if val in true_values:
+            settings[key] = True
+        elif val in false_values:
+            settings[key] = False
+        else:
+            print(f"! {settings_path.name}: invalid value ({line}); using default for {key}.")
+    return settings
+
+
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
+    settings = load_settings()
     p = argparse.ArgumentParser(
         description="IPTV playlist health check and automatic link updater",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -1019,8 +1055,9 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p.add_argument("--scan-only", action="store_true", help="Scan only; do not change/add links")
     p.add_argument("--refresh-different", action="store_true",
                    help="Also update working channels whose source URL changed")
-    p.add_argument("--remove-dead", action="store_true",
-                   help="Remove channels with no working alternative")
+    p.add_argument("--remove-dead", action=argparse.BooleanOptionalAction,
+                   default=settings["remove_dead"],
+                   help="Remove dead links with no working alternative (default: on; settings.txt)")
     p.add_argument("--only", default=None, help="Only channels whose name/ID contains this text")
     p.add_argument("--limit", type=int, default=0, help="First N channels (for testing)")
     p.add_argument("--workers", type=int, default=8, help="Number of parallel channels (default 8)")
@@ -1090,7 +1127,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         selected = selected[: args.limit]
 
     print(f"Channels : {len(channels)} (to scan: {len(selected)})")
-    print(f"Parallel : {args.workers} workers, timeout: {args.timeout}s\n")
+    print(f"Parallel : {args.workers} workers, timeout: {args.timeout}s")
+    print(f"Remove dead links: {'on' if args.remove_dead else 'off'}\n")
 
     src = load_source(args.offline)
 
@@ -1118,7 +1156,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     note=f"{change.old_note}; alternative exists in source: {change.new_url}",
                 )
 
-            if change.action == "DEAD" and args.remove_dead:
+            if change.action == "DEAD" and args.remove_dead and not args.scan_only:
                 change.action = "REMOVE"
 
             changes.append(change)

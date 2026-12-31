@@ -33,8 +33,10 @@ and double-click `UPDATE-PLAYLIST.bat`.
 7. Flags candidate URLs that look like raw IP addresses, IPTV panels, shared
    tokens or proxy services. Use `--no-panel` to skip them entirely.
 
-By default it never deletes a channel. If no alternative is found, the channel
-is left untouched and reported. Use `--remove-dead` to remove such channels.
+By default, at the end of the update, dead links that are not working and
+have no working alternative in the source are **removed** from the playlist.
+If you want to keep them, set `remove_dead = false` in `settings.txt` or use
+`--no-remove-dead`.
 
 ## Matching safety
 
@@ -78,6 +80,20 @@ python playlist_updater.py
 
 Source data is cached under `%LOCALAPPDATA%\iptv-playlist-updater\cache`.
 
+## Settings
+
+Persistent settings live in `settings.txt` next to the tool:
+
+```ini
+# true  = remove dead links from the playlist at the end of the update
+# false = keep dead links in the playlist
+remove_dead = true
+```
+
+`remove_dead` defaults to `true`. Command-line options (`--remove-dead` /
+`--no-remove-dead`) override the file for that run. With `--scan-only` or
+`--dry-run`, nothing is written to the playlist file.
+
 ## Options
 
 | Option | Description |
@@ -96,7 +112,7 @@ Source data is cached under `%LOCALAPPDATA%\iptv-playlist-updater\cache`.
 | `--name-match` | Try exact name matching inside the same country (default: off) |
 | `--no-panel` | Skip candidate URLs that look like raw IP / panel / shared-token / proxy links |
 | `--refresh-different` | Also update working channels whose source URL changed |
-| `--remove-dead` | Remove channels with no working alternative |
+| `--remove-dead` / `--no-remove-dead` | Remove / keep dead links with no working alternative (default: on; `settings.txt`) |
 | `--offline` | Use the last cache instead of downloading source data |
 | `--no-header` | Do not change the `#Updated:` timestamp |
 | `--no-backup` | Do not create a backup |
